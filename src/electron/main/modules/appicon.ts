@@ -209,12 +209,16 @@ export function applyAppIcon(
                 ? nativeImage.createFromPath(appIco)
                 : nativeImage.createFromPath(process.execPath);
             if (!fallbackIcon.isEmpty()) {
+                const defaultIconPath = fs.existsSync(appIco) ? appIco : process.execPath;
                 for (const win of BrowserWindow.getAllWindows()) {
-                    setWindowIconDirect(win, fs.existsSync(appIco) ? appIco : fallbackIcon);
+                    setWindowIconDirect(win, defaultIconPath);
                     try {
                         win.setAppDetails({
-                            appIconPath: fs.existsSync(appIco) ? appIco : process.execPath,
-                            appIconIndex: 0
+                            appId: "com.squirrel.Discord.Discord",
+                            appIconPath: defaultIconPath,
+                            appIconIndex: 0,
+                            relaunchCommand: `"${process.execPath}"`,
+                            relaunchDisplayName: "Discord"
                         });
                     }
                     catch {
@@ -247,8 +251,11 @@ export function applyAppIcon(
             setWindowIconDirect(win, resolved.icoPath);
             try {
                 win.setAppDetails({
+                    appId: `com.squirrel.Discord.Discord.bd.${payload.preset}`,
                     appIconPath: resolved.icoPath,
-                    appIconIndex: 0
+                    appIconIndex: 0,
+                    relaunchCommand: `"${process.execPath}"`,
+                    relaunchDisplayName: "Discord"
                 });
             }
             catch {
