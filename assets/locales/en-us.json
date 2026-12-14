@@ -108,6 +108,19 @@
                         "acrylic": "Acrylic",
                         "tabbed": "Tabbed"
                     }
+                },
+                "appIcon": {
+                    "name": "App Icon",
+                    "note": "Customize the Discord window and taskbar icon",
+                    "options": {
+                        "default": "Default",
+                        "hologram": "Hologram",
+                        "midnight": "Midnight",
+                        "sakura": "Sakura",
+                        "cyber": "Cyber",
+                        "emerald": "Emerald",
+                        "crimson": "Crimson"
+                    }
                 }
             },
             "addons": {

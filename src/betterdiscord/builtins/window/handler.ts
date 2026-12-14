@@ -15,6 +15,7 @@ export default new class ExtraWindowHandlers extends Builtin {
 
         on<Parameters<BrowserWindow["setVibrancy"]>[0] | "none">("vibrancy", (value) => IPC.setVibrancy(value));
         on<Parameters<BrowserWindow["setBackgroundMaterial"]>[0]>("backgroundMaterial", (value) => IPC.setBackgroundMaterial(value));
+        on<string>("appIcon", (value) => IPC.setAppIcon(value));
         on("visualEffectState", () => this.showModal());
         on("acceptFirstMouse", () => this.showModal());
         on("roundedCorners", () => this.showModal());

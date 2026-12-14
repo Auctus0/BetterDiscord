@@ -108,6 +108,19 @@
                         "acrylic": "",
                         "tabbed": ""
                     }
+                },
+                "appIcon": {
+                    "name": "Uygulama İkonu",
+                    "note": "Discord pencere ve görev çubuğu simgesini özelleştirir",
+                    "options": {
+                        "default": "Varsayılan",
+                        "hologram": "Hologram",
+                        "midnight": "Midnight",
+                        "sakura": "Sakura",
+                        "cyber": "Cyber",
+                        "emerald": "Emerald",
+                        "crimson": "Crimson"
+                    }
                 }
             },
             "addons": {

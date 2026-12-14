@@ -3,6 +3,7 @@ import path from "path";
 
 import BetterDiscord from "./betterdiscord";
 import Editor from "./editor";
+import {applyAppIcon} from "./appicon";
 import * as IPCEvents from "@common/constants/ipcevents";
 import {isProxy} from "util/types";
 
@@ -108,6 +109,10 @@ class BrowserWindow extends electron.BrowserWindow {
         }
 
         this.__originalPreload = originalPreload;
+        const appIcon = BetterDiscord.getSetting("window", "appIcon");
+        if (typeof appIcon === "string" && appIcon !== "default") {
+            applyAppIcon(this, appIcon);
+        }
         BetterDiscord.setup(this);
         Editor.initialize(this);
 

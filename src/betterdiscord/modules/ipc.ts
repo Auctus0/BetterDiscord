@@ -73,6 +73,10 @@ export default new class IPCRenderer {
         return ipc.invoke(IPCEvents.SET_BACKGROUND_MATERIAL, material);
     }
 
+    setAppIcon(preset: string) {
+        return ipc.invoke(IPCEvents.SET_APP_ICON, preset);
+    }
+
     allowPreloadOverride = {
         async set(value: boolean) {
             await ipc.invoke(IPCEvents.SET_ALLOW_PRELOAD_OVERRIDE, value);
