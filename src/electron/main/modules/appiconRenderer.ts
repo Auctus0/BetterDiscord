@@ -86,3 +86,95 @@ export function renderAppIconBuffer(preset: Exclude<AppIconPreset, "default">, s
 
     return buf;
 }
+
+function crc32(buf: Buffer): number {
+    let crc = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+        crc ^= buf[i];
+        for (let j = 0; j < 8; j++) {
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+    const typeBuf = Buffer.from(type, "ascii");
+    const lenBuf = Buffer.alloc(4);
+    lenBuf.writeUInt32BE(data.length, 0);
+    const crcBuf = Buffer.alloc(4);
+    crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+    return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
+}
+
+function adler32(buf: Buffer): number {
+    let a = 1;
+    let b = 0;
+    for (let i = 0; i < buf.length; i++) {
+        a = (a + buf[i]) % 65521;
+        b = (b + a) % 65521;
+    }
+    return ((b << 16) | a) >>> 0;
+}
+
+function zlibStore(raw: Buffer): Buffer {
+    const len = raw.length;
+    const out = Buffer.alloc(2 + 5 + len + 4);
+    out[0] = 0x78; // CMF
+    out[1] = 0x01; // FLG
+    out[2] = 0x01; // BFINAL=1, BTYPE=00 (stored)
+    out.writeUInt16LE(len, 3);
+    out.writeUInt16LE(len ^ 0xffff, 5);
+    raw.copy(out, 7);
+    out.writeUInt32BE(adler32(raw), 7 + len);
+    return out;
+}
+
+/**
+ * Encodes an RGBA buffer into a valid PNG buffer.
+ */
+export function encodeRgbaToPng(rgba: Buffer, width: number, height: number): Buffer {
+    const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(width, 0);
+    ihdr.writeUInt32BE(height, 4);
+    ihdr[8] = 8; // bit depth
+    ihdr[9] = 6; // color type: RGBA
+    ihdr[10] = 0;
+    ihdr[11] = 0;
+    ihdr[12] = 0;
+
+    const stride = width * 4;
+    const raw = Buffer.alloc((stride + 1) * height);
+    for (let y = 0; y < height; y++) {
+        const rowStart = y * (stride + 1);
+        raw[rowStart] = 0; // filter type 0
+        rgba.copy(raw, rowStart + 1, y * stride, (y + 1) * stride);
+    }
+
+    const idat = zlibStore(raw);
+    return Buffer.concat([signature, pngChunk("IHDR", ihdr), pngChunk("IDAT", idat), pngChunk("IEND", Buffer.alloc(0))]);
+}
+
+/**
+ * Wraps a PNG buffer into a single-image Windows .ico file buffer.
+ */
+export function renderAppIconIco(preset: Exclude<AppIconPreset, "default">, size = 64): Buffer {
+    const rgba = renderAppIconBuffer(preset, size);
+    const png = encodeRgbaToPng(rgba, size, size);
+
+    const header = Buffer.alloc(22);
+    header.writeUInt16LE(0, 0); // reserved
+    header.writeUInt16LE(1, 2); // ICO
+    header.writeUInt16LE(1, 4); // 1 image
+    header.writeUInt8(size >= 256 ? 0 : size, 6);
+    header.writeUInt8(size >= 256 ? 0 : size, 7);
+    header.writeUInt8(0, 8);
+    header.writeUInt8(0, 9);
+    header.writeUInt16LE(1, 10);
+    header.writeUInt16LE(32, 12);
+    header.writeUInt32LE(png.length, 14);
+    header.writeUInt32LE(22, 18);
+
+    return Buffer.concat([header, png]);
+}

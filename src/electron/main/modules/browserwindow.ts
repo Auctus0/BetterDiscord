@@ -112,6 +112,7 @@ class BrowserWindow extends electron.BrowserWindow {
         const appIcon = BetterDiscord.getSetting("window", "appIcon");
         if (typeof appIcon === "string" && appIcon !== "default") {
             applyAppIcon(this, appIcon);
+            this.once("ready-to-show", () => applyAppIcon(this, appIcon));
         }
         BetterDiscord.setup(this);
         Editor.initialize(this);

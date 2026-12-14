@@ -1,7 +1,19 @@
-import {app, nativeImage, type BrowserWindow} from "electron";
-import {ICON_PALETTES, renderAppIconBuffer, type AppIconPreset} from "./appiconRenderer";
+import {app, BrowserWindow, nativeImage} from "electron";
+import fs from "fs";
+import path from "path";
+import {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, type AppIconPreset} from "./appiconRenderer";
 
-export {ICON_PALETTES, renderAppIconBuffer, type AppIconPreset};
+export {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, type AppIconPreset};
+
+function getIconFilePath(preset: Exclude<AppIconPreset, "default">): string {
+    const dir = path.join(app.getPath("userData"), "bd-icons");
+    fs.mkdirSync(dir, {recursive: true});
+    const icoPath = path.join(dir, `${preset}.ico`);
+    if (!fs.existsSync(icoPath)) {
+        fs.writeFileSync(icoPath, renderAppIconIco(preset, 64));
+    }
+    return icoPath;
+}
 
 export function applyAppIcon(window: BrowserWindow | null | undefined, preset?: string) {
     if (!window || window.isDestroyed()) return;
@@ -22,11 +34,20 @@ export function applyAppIcon(window: BrowserWindow | null | undefined, preset?: 
         return;
     }
 
-    const buffer = renderAppIconBuffer(preset as Exclude<AppIconPreset, "default">, 64);
-    const icon = nativeImage.createFromBuffer(buffer, {width: 64, height: 64});
-    window.setIcon(icon);
+    const validPreset = preset as Exclude<AppIconPreset, "default">;
+    const icoPath = getIconFilePath(validPreset);
 
-    if (process.platform === "darwin") {
-        app.dock?.setIcon(icon);
+    if (process.platform === "win32") {
+        // Passing the .ico file path directly ensures Windows LoadImageW sets both ICON_SMALL and ICON_BIG
+        window.setIcon(icoPath);
+        return;
+    }
+
+    const icon = nativeImage.createFromPath(icoPath);
+    if (!icon.isEmpty()) {
+        window.setIcon(icon);
+        if (process.platform === "darwin") {
+            app.dock?.setIcon(icon);
+        }
     }
 }

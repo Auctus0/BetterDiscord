@@ -1,5 +1,5 @@
 import {describe, expect, it} from "bun:test";
-import {renderAppIconBuffer} from "../src/electron/main/modules/appiconRenderer";
+import {renderAppIconBuffer, renderAppIconIco} from "../src/electron/main/modules/appiconRenderer";
 
 describe("appicon", () => {
     it("renders a 64x64 RGBA buffer with transparent corners and opaque center", () => {
@@ -10,5 +10,17 @@ describe("appicon", () => {
         // Center pixel (32,32) should be opaque
         const centerOffset = (32 * 64 + 32) * 4;
         expect(buf[centerOffset + 3]).toBe(255);
+    });
+
+    it("encodes a valid Windows .ico wrapping a PNG image", () => {
+        const ico = renderAppIconIco("crimson", 64);
+        expect(ico.readUInt16LE(0)).toBe(0);
+        expect(ico.readUInt16LE(2)).toBe(1);
+        expect(ico.readUInt16LE(4)).toBe(1);
+        expect(ico[6]).toBe(64);
+        expect(ico[7]).toBe(64);
+        // PNG signature at offset 22
+        expect(ico[22]).toBe(0x89);
+        expect(ico.subarray(23, 26).toString("ascii")).toBe("PNG");
     });
 });
