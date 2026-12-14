@@ -1,0 +1,77 @@
+.bd-app-icon-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.bd-app-icon-description {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.bd-app-icon-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--background-secondary);
+    border: 1px solid var(--border-subtle);
+}
+
+.bd-app-icon-preview {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    background: var(--background-tertiary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+
+.bd-app-icon-preview.bd-app-icon-round {
+    border-radius: 50%;
+}
+
+.bd-app-icon-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.bd-app-icon-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+}
+
+.bd-app-icon-title {
+    margin: 0;
+    color: var(--header-primary);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.bd-app-icon-path {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bd-app-icon-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}

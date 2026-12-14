@@ -4,6 +4,7 @@ import {ipcMain as ipc, BrowserWindow, app, dialog, shell, type IpcMainInvokeEve
 import * as IPCEvents from "@common/constants/ipcevents";
 import Editor from "./editor";
 import BetterDiscord from "./betterdiscord";
+import {applyCustomAppIcon, getCustomAppIconPreview, type CustomAppIconPayload} from "./appicon";
 import type {DialogOptions} from "@common/types/ipc";
 
 const getPath = (event: IpcMainEvent, pathReq: string) => {
@@ -230,6 +231,15 @@ const setBackgroundMaterial = (event: IpcMainInvokeEvent, material: Parameters<B
     window?.setBackgroundMaterial(material);
 };
 
+const setAppIcon = (event: IpcMainInvokeEvent, payload?: CustomAppIconPayload) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    return applyCustomAppIcon(window, payload);
+};
+
+const getAppIconPreview = () => {
+    return getCustomAppIconPreview();
+};
+
 export default class IPCMain {
     static registerEvents() {
         try {
@@ -256,6 +266,8 @@ export default class IPCMain {
             ipc.handle(IPCEvents.OPEN_DEVTOOLS_SOURCE, openDevtoolsSource);
             ipc.handle(IPCEvents.SET_VIBRANCY, setVibrancy);
             ipc.handle(IPCEvents.SET_BACKGROUND_MATERIAL, setBackgroundMaterial);
+            ipc.handle(IPCEvents.SET_APP_ICON, setAppIcon);
+            ipc.handle(IPCEvents.GET_APP_ICON_PREVIEW, getAppIconPreview);
         }
         catch (err) {
             // eslint-disable-next-line no-console

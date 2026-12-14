@@ -3,6 +3,7 @@ import path from "path";
 
 import BetterDiscord from "./betterdiscord";
 import Editor from "./editor";
+import {applyCustomAppIcon, getStartupIconPath, hasCustomAppIcon, registerTray} from "./appicon";
 import * as IPCEvents from "@common/constants/ipcevents";
 import {isProxy} from "util/types";
 
@@ -21,6 +22,7 @@ function maybeHasOtherClientMod() {
 
 class BrowserWindow extends electron.BrowserWindow {
     public __originalPreload?: string;
+    public __bdOriginalSetIcon?: electron.BrowserWindow["setIcon"];
 
     constructor(options: BrowserWindowConstructorOptions) {
         // @ts-expect-error super's type returns undefined for some reason
@@ -102,12 +104,33 @@ class BrowserWindow extends electron.BrowserWindow {
             options.roundedCorners = false;
         }
 
+        const customAppIconPath = BetterDiscord.getSetting("window", "customAppIconPath");
+        if (process.platform === "win32" && typeof customAppIconPath === "string" && customAppIconPath) {
+            const startupIconPath = getStartupIconPath(customAppIconPath);
+            if (startupIconPath) {
+                options.icon = startupIconPath;
+            }
+        }
+
         super(options);
         if (removeMinimumSize) {
             this.setMinimumSize = () => {};
         }
 
         this.__originalPreload = originalPreload;
+        this.__bdOriginalSetIcon = this.setIcon.bind(this);
+        this.setIcon = ((icon: Electron.NativeImage | string) => {
+            if (hasCustomAppIcon()) return;
+            this.__bdOriginalSetIcon?.(icon);
+        }) as typeof this.setIcon;
+
+        const customAppIconRound = Boolean(BetterDiscord.getSetting("window", "customAppIconRound") ?? true);
+        if (typeof customAppIconPath === "string" && customAppIconPath) {
+            const payload = {filePath: customAppIconPath, round: customAppIconRound};
+            applyCustomAppIcon(this, payload);
+            this.once("ready-to-show", () => applyCustomAppIcon(this, payload));
+        }
+
         BetterDiscord.setup(this);
         Editor.initialize(this);
 
@@ -148,12 +171,32 @@ Object.assign(BrowserWindow, electron.BrowserWindow);
 // https://github.com/discord/electron/blob/13-x-y/lib/browser/api/browser-window.ts#L60-L62
 Object.defineProperty(BrowserWindow, "name", {value: "BrowserWindow", configurable: true});
 
+class Tray extends electron.Tray {
+    public __bdOriginalSetImage?: electron.Tray["setImage"];
+    public __bdDefaultImage?: Electron.NativeImage | string;
+
+    constructor(image: Electron.NativeImage | string, guid?: string) {
+        super(image, guid);
+        this.__bdOriginalSetImage = this.setImage.bind(this);
+        this.__bdDefaultImage = image;
+        this.setImage = ((nextImage: Electron.NativeImage | string) => {
+            this.__bdDefaultImage = nextImage;
+            if (hasCustomAppIcon()) return;
+            this.__bdOriginalSetImage?.(nextImage);
+        }) as typeof this.setImage;
+        registerTray(this, image);
+    }
+}
+
+Object.assign(Tray, electron.Tray);
+Object.defineProperty(Tray, "name", {value: "Tray", configurable: true});
+
 export default class {
     static patchBrowserWindow() {
         const electronPath = require.resolve("electron");
 
         if (!require.cache[electronPath]) return;
         delete require.cache[electronPath].exports; // If it didn't work, try to delete existing
-        require.cache[electronPath].exports = {...electron, BrowserWindow}; // Try to assign again after deleting
+        require.cache[electronPath].exports = {...electron, BrowserWindow, Tray}; // Try to assign again after deleting
     }
 }

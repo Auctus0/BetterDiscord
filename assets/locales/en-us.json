@@ -3,7 +3,19 @@
         "plugins": "Plugins",
         "themes": "Themes",
         "customcss": "Custom CSS",
-        "updates": "Updates"
+        "updates": "Updates",
+        "appicons": "App Icons"
+    },
+    "AppIcons": {
+        "description": "Choose a custom PNG, ICO, JPG, or WebP image for Discord's window, taskbar, and tray icon.",
+        "selectTitle": "Select Custom App Icon",
+        "customActive": "Custom Icon Active",
+        "defaultActive": "Default Discord Icon",
+        "noFileSelected": "No custom icon selected",
+        "chooseButton": "Choose Custom Icon",
+        "resetButton": "Reset to Default",
+        "roundName": "Circular Mask",
+        "roundNote": "Crop the custom icon into a smooth circle to match Discord's default taskbar icon."
     },
     "Collections": {
         "settings": {
