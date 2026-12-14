@@ -32,7 +32,7 @@ foreach ($lnk in $candidates) {
     ${
         icoPath
             ? `$sc.IconLocation = '${escapedIco},0'`
-            : `$exe = Join-Path $env:LOCALAPPDATA 'Discord\\Update.exe'; $sc.IconLocation = "$exe,0"`
+            : `$ico = Join-Path $env:LOCALAPPDATA 'Discord\\app.ico'; $sc.IconLocation = "$ico,0"`
     }
     $sc.Save()
   }
@@ -40,7 +40,8 @@ foreach ($lnk in $candidates) {
 ie4uinit.exe -show
 `.trim();
 
-    execFile("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], () => {
+    const encoded = Buffer.from(script, "utf16le").toString("base64");
+    execFile("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded], () => {
         // Best-effort shortcut & taskbar cache refresh
     });
 }
