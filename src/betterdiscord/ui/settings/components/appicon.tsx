@@ -74,7 +74,7 @@ export default function AppIconPicker({value: initialValue = "default", onChange
                     style={{
                         width: "48px",
                         height: "48px",
-                        borderRadius: "12px",
+                        borderRadius: "50%",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -116,7 +116,7 @@ export default function AppIconPicker({value: initialValue = "default", onChange
                             src={option.url}
                             alt={option.label}
                             loading="lazy"
-                            style={{width: "48px", height: "48px", borderRadius: "12px", display: "block", objectFit: "cover"}}
+                            style={{width: "48px", height: "48px", borderRadius: "50%", display: "block", objectFit: "cover"}}
                         />
                         <span style={{textAlign: "center", lineHeight: 1.2}}>{option.label}</span>
                     </button>
@@ -148,7 +148,7 @@ export default function AppIconPicker({value: initialValue = "default", onChange
                     style={{
                         width: "48px",
                         height: "48px",
-                        borderRadius: "12px",
+                        borderRadius: "50%",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",

@@ -122,6 +122,31 @@ ie4uinit.exe -show
     });
 }
 
+function maskImageToCircle(image: NativeImage, size = 256): NativeImage {
+    const resized = image.resize({width: size, height: size});
+    const bitmap = Buffer.from(resized.toBitmap());
+    const half = size / 2;
+    const radius = half - 2;
+
+    for (let y = 0; y < size; y++) {
+        const dy = y + 0.5 - half;
+        for (let x = 0; x < size; x++) {
+            const dx = x + 0.5 - half;
+            const dist = Math.hypot(dx, dy);
+            const alphaScale = Math.max(0, Math.min(1, radius + 0.75 - dist));
+            if (alphaScale < 1) {
+                const idx = (y * size + x) * 4;
+                bitmap[idx] = Math.round(bitmap[idx] * alphaScale);
+                bitmap[idx + 1] = Math.round(bitmap[idx + 1] * alphaScale);
+                bitmap[idx + 2] = Math.round(bitmap[idx + 2] * alphaScale);
+                bitmap[idx + 3] = Math.round(bitmap[idx + 3] * alphaScale);
+            }
+        }
+    }
+
+    return nativeImage.createFromBitmap(bitmap, {width: size, height: size});
+}
+
 async function resolveIconAssets(payload: AppIconPayload): Promise<{image: NativeImage; icoPath: string;} | null> {
     const {preset, iconUrl, customPath} = payload;
     try {
@@ -135,11 +160,11 @@ async function resolveIconAssets(payload: AppIconPayload): Promise<{image: Nativ
             if (customPath && fs.existsSync(customPath)) {
                 const loaded = nativeImage.createFromPath(customPath);
                 if (!loaded.isEmpty()) {
-                    const resized = loaded.resize({width: 256, height: 256});
-                    const pngBuf = resized.toPNG();
+                    const rounded = maskImageToCircle(loaded, 256);
+                    const pngBuf = rounded.toPNG();
                     fs.writeFileSync(customPngPath, pngBuf);
                     fs.writeFileSync(customIcoPath, wrapPngInIco(pngBuf, 256));
-                    return {image: resized, icoPath: customIcoPath};
+                    return {image: rounded, icoPath: customIcoPath};
                 }
             }
 
@@ -170,11 +195,11 @@ async function resolveIconAssets(payload: AppIconPayload): Promise<{image: Nativ
         const loaded = nativeImage.createFromBuffer(rawBuf);
         if (loaded.isEmpty()) return null;
 
-        const resized = loaded.resize({width: 256, height: 256});
-        const pngBuf = resized.toPNG();
+        const rounded = maskImageToCircle(loaded, 256);
+        const pngBuf = rounded.toPNG();
         fs.writeFileSync(pngPath, pngBuf);
         fs.writeFileSync(icoPath, wrapPngInIco(pngBuf, 256));
-        return {image: resized, icoPath};
+        return {image: rounded, icoPath};
     }
     catch {
         return null;
