@@ -80,7 +80,7 @@ const DefaultSettings = [
             {type: "dropdown", id: "vibrancy", hidden: process.platform !== "darwin", value: "none", options: [{value: "none"}, {value: "titlebar"}, {value: "selection"}, {value: "menu"}, {value: "popover"}, {value: "sidebar"}, {value: "header"}, {value: "sheet"}, {value: "window"}, {value: "hud"}, {value: "fullscreen-ui"}, {value: "tooltip"}, {value: "content"}, {value: "under-window"}, {value: "under-page"}]},
             {type: "dropdown", id: "visualEffectState", hidden: process.platform !== "darwin", value: "followWindow", options: [{value: "followWindow"}, {value: "active"}, {value: "inactive"}]},
             {type: "dropdown", id: "backgroundMaterial", hidden: process.platform !== "win32", value: "auto", options: [{value: "auto"}, {value: "none"}, {value: "mica"}, {value: "acrylic"}, {value: "tabbed"}]},
-            {type: "appicon", id: "appIcon", value: "default", inline: false},
+            {type: "appicon", id: "appIcon", value: "default", hidden: true},
             {type: "text", id: "customAppIconPath", value: "", hidden: true}
         ]
     },

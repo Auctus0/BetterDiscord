@@ -3,7 +3,8 @@
         "plugins": "Eklentiler",
         "themes": "Temalar",
         "customcss": "Özel CSS",
-        "updates": "Güncellemeler"
+        "updates": "Güncellemeler",
+        "appicons": "Uygulama İkonları"
     },
     "Collections": {
         "settings": {

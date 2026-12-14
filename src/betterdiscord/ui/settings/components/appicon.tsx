@@ -41,13 +41,10 @@ export default function AppIconPicker({value: initialValue = "default", onChange
         <div
             style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
-                gap: "8px",
+                gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))",
+                gap: "10px",
                 width: "100%",
-                marginTop: "8px",
-                maxHeight: "340px",
-                overflowY: "auto",
-                paddingRight: "4px"
+                marginTop: "8px"
             }}
         >
             <button

@@ -1,3 +1,4 @@
+import React from "react";
 import Builtin from "@structs/builtin";
 
 import IPC from "@modules/ipc";
@@ -6,6 +7,8 @@ import type {BrowserWindow} from "electron";
 import Modals from "@ui/modals";
 import {t} from "@common/i18n";
 import {getAppIconOption} from "@common/constants/appicons";
+import AppIconsPanel from "@ui/settings/appiconspanel";
+import {ImageIcon} from "lucide-react";
 
 function applyInAppHomeIcon(preset: string) {
     const styleId = "bd-custom-app-icon-style";
@@ -53,6 +56,12 @@ export default new class ExtraWindowHandlers extends Builtin {
 
     async initialize() {
         const on = <T>(key: string, cb: (value: T) => void) => settings.on<T>(this.collection, this.category, key, cb);
+
+        settings.registerPanel("appicons", t("Panels.appicons") || "App Icons", {
+            order: 5,
+            icon: ImageIcon,
+            element: () => React.createElement(AppIconsPanel)
+        });
 
         const initialIcon = settings.get<string>(this.collection, this.category, "appIcon") || "default";
         if (initialIcon !== "default") {
