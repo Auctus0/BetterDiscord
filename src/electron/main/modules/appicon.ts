@@ -168,6 +168,20 @@ function resolveIconAssets(payload: AppIconPayload): {image: NativeImage; icoPat
     }
 }
 
+export function getStartupIconPath(preset?: string): string | null {
+    if (!preset || preset === "default") return null;
+    try {
+        const dir = getIconsDir();
+        const fileName = preset === "custom" ? "custom.ico" : isValidCustomIconPreset(preset) ? `${preset}.ico` : null;
+        if (!fileName) return null;
+        const icoPath = path.join(dir, fileName);
+        return fs.existsSync(icoPath) ? icoPath : null;
+    }
+    catch {
+        return null;
+    }
+}
+
 export function applyAppIcon(
     window: BrowserWindow | null | undefined,
     input?: string | AppIconPayload,
@@ -196,7 +210,16 @@ export function applyAppIcon(
                 : nativeImage.createFromPath(process.execPath);
             if (!fallbackIcon.isEmpty()) {
                 for (const win of BrowserWindow.getAllWindows()) {
-                    setWindowIconDirect(win, fallbackIcon);
+                    setWindowIconDirect(win, fs.existsSync(appIco) ? appIco : fallbackIcon);
+                    try {
+                        win.setAppDetails({
+                            appIconPath: fs.existsSync(appIco) ? appIco : process.execPath,
+                            appIconIndex: 0
+                        });
+                    }
+                    catch {
+                        // Ignore setAppDetails errors
+                    }
                 }
             }
         }
@@ -220,7 +243,21 @@ export function applyAppIcon(
         : BrowserWindow.getAllWindows();
 
     for (const win of targetWindows) {
-        setWindowIconDirect(win, resolved.image);
+        if (process.platform === "win32") {
+            setWindowIconDirect(win, resolved.icoPath);
+            try {
+                win.setAppDetails({
+                    appIconPath: resolved.icoPath,
+                    appIconIndex: 0
+                });
+            }
+            catch {
+                // Ignore setAppDetails errors
+            }
+        }
+        else {
+            setWindowIconDirect(win, resolved.image);
+        }
     }
 
     const trayIcon = resolved.image.resize({width: 32, height: 32});

@@ -3,7 +3,7 @@ import path from "path";
 
 import BetterDiscord from "./betterdiscord";
 import Editor from "./editor";
-import {applyAppIcon, hasCustomAppIcon, registerTray} from "./appicon";
+import {applyAppIcon, getStartupIconPath, hasCustomAppIcon, registerTray} from "./appicon";
 import * as IPCEvents from "@common/constants/ipcevents";
 import {isProxy} from "util/types";
 
@@ -102,6 +102,14 @@ class BrowserWindow extends electron.BrowserWindow {
         // for falsy
         if (BetterDiscord.getSetting("window", "roundedCorners") === false) {
             options.roundedCorners = false;
+        }
+
+        const startupAppIcon = BetterDiscord.getSetting("window", "appIcon");
+        if (process.platform === "win32" && typeof startupAppIcon === "string" && startupAppIcon !== "default") {
+            const startupIconPath = getStartupIconPath(startupAppIcon);
+            if (startupIconPath) {
+                options.icon = startupIconPath;
+            }
         }
 
         super(options);
