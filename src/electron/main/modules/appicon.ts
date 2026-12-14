@@ -1,4 +1,5 @@
 import {app, BrowserWindow, nativeImage} from "electron";
+import {execFile} from "child_process";
 import fs from "fs";
 import path from "path";
 import {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, type AppIconPreset} from "./appiconRenderer";
@@ -9,10 +10,39 @@ function getIconFilePath(preset: Exclude<AppIconPreset, "default">): string {
     const dir = path.join(app.getPath("userData"), "bd-icons");
     fs.mkdirSync(dir, {recursive: true});
     const icoPath = path.join(dir, `${preset}.ico`);
-    if (!fs.existsSync(icoPath)) {
-        fs.writeFileSync(icoPath, renderAppIconIco(preset, 64));
-    }
+    fs.writeFileSync(icoPath, renderAppIconIco(preset, 64));
     return icoPath;
+}
+
+function updateWindowsShortcuts(icoPath: string | null) {
+    if (process.platform !== "win32") return;
+    const escapedIco = icoPath ? icoPath.replace(/'/g, "''") : "";
+    const script = `
+$ErrorActionPreference = 'SilentlyContinue'
+$wsh = New-Object -ComObject WScript.Shell
+$candidates = @(
+  (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Discord.lnk'),
+  (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Discord.lnk'),
+  (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Discord Inc\\Discord.lnk'),
+  (Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Discord.lnk')
+)
+foreach ($lnk in $candidates) {
+  if (Test-Path $lnk) {
+    $sc = $wsh.CreateShortcut($lnk)
+    ${
+        icoPath
+            ? `$sc.IconLocation = '${escapedIco},0'`
+            : `$exe = Join-Path $env:LOCALAPPDATA 'Discord\\Update.exe'; $sc.IconLocation = "$exe,0"`
+    }
+    $sc.Save()
+  }
+}
+ie4uinit.exe -show
+`.trim();
+
+    execFile("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], () => {
+        // Best-effort shortcut & taskbar cache refresh
+    });
 }
 
 export function applyAppIcon(window: BrowserWindow | null | undefined, preset?: string) {
@@ -23,6 +53,7 @@ export function applyAppIcon(window: BrowserWindow | null | undefined, preset?: 
             app.dock?.setIcon(null as unknown as Electron.NativeImage);
         }
         else if (process.platform === "win32") {
+            updateWindowsShortcuts(null);
             try {
                 const exeIcon = nativeImage.createFromPath(process.execPath);
                 if (!exeIcon.isEmpty()) window.setIcon(exeIcon);
@@ -38,8 +69,8 @@ export function applyAppIcon(window: BrowserWindow | null | undefined, preset?: 
     const icoPath = getIconFilePath(validPreset);
 
     if (process.platform === "win32") {
-        // Passing the .ico file path directly ensures Windows LoadImageW sets both ICON_SMALL and ICON_BIG
         window.setIcon(icoPath);
+        updateWindowsShortcuts(icoPath);
         return;
     }
 
