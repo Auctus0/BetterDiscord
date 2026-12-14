@@ -73,7 +73,7 @@ export default new class IPCRenderer {
         return ipc.invoke(IPCEvents.SET_BACKGROUND_MATERIAL, material);
     }
 
-    setAppIcon(payload: string | {preset: string; pngBase64?: string; customPath?: string;}) {
+    setAppIcon(payload: string | {preset: string; iconUrl?: string; customPath?: string;}) {
         return ipc.invoke(IPCEvents.SET_APP_ICON, payload);
     }
 

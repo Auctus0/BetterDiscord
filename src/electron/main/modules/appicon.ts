@@ -2,13 +2,14 @@ import {app, BrowserWindow, nativeImage, type NativeImage, type Tray} from "elec
 import {execFile} from "child_process";
 import fs from "fs";
 import path from "path";
-import {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, wrapPngInIco, type AppIconPreset} from "./appiconRenderer";
+import {getAppIconOption} from "@common/constants/appicons";
+import {wrapPngInIco} from "./appiconRenderer";
 
-export {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, wrapPngInIco, type AppIconPreset};
+export {wrapPngInIco};
 
 export interface AppIconPayload {
     preset: string;
-    pngBase64?: string;
+    iconUrl?: string;
     customPath?: string;
 }
 
@@ -23,14 +24,27 @@ export function hasCustomAppIcon(): boolean {
     return activeCustomIcon !== null;
 }
 
-export function isValidCustomIconPreset(preset: unknown): preset is Exclude<AppIconPreset, "default"> {
-    return typeof preset === "string" && Object.prototype.hasOwnProperty.call(ICON_PALETTES, preset);
+function sanitizeId(id: string): string {
+    return id.replace(/[^a-z0-9_-]/gi, "-").toLowerCase() || "custom";
 }
 
 function getIconsDir(): string {
     const dir = path.join(app.getPath("userData"), "bd-icons");
     fs.mkdirSync(dir, {recursive: true});
     return dir;
+}
+
+export function getStartupIconPath(preset?: string): string | null {
+    if (!preset || preset === "default") return null;
+    try {
+        const dir = getIconsDir();
+        const fileName = preset === "custom" ? "custom.ico" : `${sanitizeId(preset)}.ico`;
+        const icoPath = path.join(dir, fileName);
+        return fs.existsSync(icoPath) ? icoPath : null;
+    }
+    catch {
+        return null;
+    }
 }
 
 function setWindowIconDirect(win: BrowserWindow, icon: NativeImage | string) {
@@ -108,8 +122,8 @@ ie4uinit.exe -show
     });
 }
 
-function resolveIconAssets(payload: AppIconPayload): {image: NativeImage; icoPath: string;} | null {
-    const {preset, pngBase64, customPath} = payload;
+async function resolveIconAssets(payload: AppIconPayload): Promise<{image: NativeImage; icoPath: string;} | null> {
+    const {preset, iconUrl, customPath} = payload;
     try {
         const dir = getIconsDir();
 
@@ -136,53 +150,38 @@ function resolveIconAssets(payload: AppIconPayload): {image: NativeImage; icoPat
             return null;
         }
 
-        if (!isValidCustomIconPreset(preset)) return null;
+        const safeId = sanitizeId(preset);
+        const pngPath = path.join(dir, `${safeId}.png`);
+        const icoPath = path.join(dir, `${safeId}.ico`);
 
-        const pngPath = path.join(dir, `${preset}.png`);
-        const icoPath = path.join(dir, `${preset}.ico`);
-
-        // 2. High-res real Discord Clyde PNG rendered by the renderer
-        if (pngBase64) {
-            const pngBuf = Buffer.from(pngBase64, "base64");
-            fs.writeFileSync(pngPath, pngBuf);
-            fs.writeFileSync(icoPath, wrapPngInIco(pngBuf, 256));
-            const image = nativeImage.createFromBuffer(pngBuf);
-            if (!image.isEmpty()) return {image, icoPath};
-        }
-
-        // 3. Cached real PNG from previous session
+        // 2. Return cached HD PNG + ICO if already downloaded
         if (fs.existsSync(pngPath) && fs.existsSync(icoPath)) {
             const image = nativeImage.createFromPath(pngPath);
             if (!image.isEmpty()) return {image, icoPath};
         }
 
-        // 4. Fallback generated ICO
-        if (!fs.existsSync(icoPath)) {
-            fs.writeFileSync(icoPath, renderAppIconIco(preset, 64));
-        }
-        const image = nativeImage.createFromPath(icoPath);
-        return image.isEmpty() ? null : {image, icoPath};
+        // 3. Download real Nitro HD icon from GitHub CDN
+        const resolvedUrl = iconUrl || getAppIconOption(preset)?.url;
+        if (!resolvedUrl) return null;
+
+        const response = await fetch(resolvedUrl);
+        if (!response.ok) return null;
+        const rawBuf = Buffer.from(await response.arrayBuffer());
+        const loaded = nativeImage.createFromBuffer(rawBuf);
+        if (loaded.isEmpty()) return null;
+
+        const resized = loaded.resize({width: 256, height: 256});
+        const pngBuf = resized.toPNG();
+        fs.writeFileSync(pngPath, pngBuf);
+        fs.writeFileSync(icoPath, wrapPngInIco(pngBuf, 256));
+        return {image: resized, icoPath};
     }
     catch {
         return null;
     }
 }
 
-export function getStartupIconPath(preset?: string): string | null {
-    if (!preset || preset === "default") return null;
-    try {
-        const dir = getIconsDir();
-        const fileName = preset === "custom" ? "custom.ico" : isValidCustomIconPreset(preset) ? `${preset}.ico` : null;
-        if (!fileName) return null;
-        const icoPath = path.join(dir, fileName);
-        return fs.existsSync(icoPath) ? icoPath : null;
-    }
-    catch {
-        return null;
-    }
-}
-
-export function applyAppIcon(
+export async function applyAppIcon(
     window: BrowserWindow | null | undefined,
     input?: string | AppIconPayload,
     options: {updateShortcuts?: boolean;} = {}
@@ -205,25 +204,20 @@ export function applyAppIcon(
         else if (process.platform === "win32") {
             if (updateShortcuts) updateWindowsShortcuts(null);
             const appIco = path.join(process.env.LOCALAPPDATA || "", "Discord", "app.ico");
-            const fallbackIcon = fs.existsSync(appIco)
-                ? nativeImage.createFromPath(appIco)
-                : nativeImage.createFromPath(process.execPath);
-            if (!fallbackIcon.isEmpty()) {
-                const defaultIconPath = fs.existsSync(appIco) ? appIco : process.execPath;
-                for (const win of BrowserWindow.getAllWindows()) {
-                    setWindowIconDirect(win, defaultIconPath);
-                    try {
-                        win.setAppDetails({
-                            appId: "com.squirrel.Discord.Discord",
-                            appIconPath: defaultIconPath,
-                            appIconIndex: 0,
-                            relaunchCommand: `"${process.execPath}"`,
-                            relaunchDisplayName: "Discord"
-                        });
-                    }
-                    catch {
-                        // Ignore setAppDetails errors
-                    }
+            const defaultIconPath = fs.existsSync(appIco) ? appIco : process.execPath;
+            for (const win of BrowserWindow.getAllWindows()) {
+                setWindowIconDirect(win, defaultIconPath);
+                try {
+                    win.setAppDetails({
+                        appId: "com.squirrel.Discord.Discord",
+                        appIconPath: defaultIconPath,
+                        appIconIndex: 0,
+                        relaunchCommand: `"${process.execPath}"`,
+                        relaunchDisplayName: "Discord"
+                    });
+                }
+                catch {
+                    // Ignore setAppDetails errors
                 }
             }
         }
@@ -236,7 +230,7 @@ export function applyAppIcon(
         return;
     }
 
-    const resolved = resolveIconAssets(payload);
+    const resolved = await resolveIconAssets(payload);
     if (!resolved) return;
 
     activeCustomIcon = resolved.image;
@@ -251,7 +245,7 @@ export function applyAppIcon(
             setWindowIconDirect(win, resolved.icoPath);
             try {
                 win.setAppDetails({
-                    appId: `com.squirrel.Discord.Discord.bd.${payload.preset}`,
+                    appId: `com.squirrel.Discord.Discord.bd.${sanitizeId(payload.preset)}`,
                     appIconPath: resolved.icoPath,
                     appIconIndex: 0,
                     relaunchCommand: `"${process.execPath}"`,

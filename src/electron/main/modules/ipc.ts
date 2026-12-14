@@ -231,9 +231,9 @@ const setBackgroundMaterial = (event: IpcMainInvokeEvent, material: Parameters<B
     window?.setBackgroundMaterial(material);
 };
 
-const setAppIcon = (event: IpcMainInvokeEvent, payload: string | AppIconPayload) => {
+const setAppIcon = async (event: IpcMainInvokeEvent, payload: string | AppIconPayload) => {
     const window = BrowserWindow.fromWebContents(event.sender);
-    applyAppIcon(window, payload);
+    await applyAppIcon(window, payload);
 };
 
 export default class IPCMain {

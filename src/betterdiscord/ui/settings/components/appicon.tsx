@@ -1,5 +1,5 @@
-import React, {useCallback, useContext, useMemo} from "react";
-import {APP_ICON_OPTIONS, buildDiscordIconSvg, type AppIconPreset} from "@common/constants/appicons";
+import React, {useCallback, useContext} from "react";
+import {APP_ICON_OPTIONS, type AppIconPreset} from "@common/constants/appicons";
 import IPC from "@modules/ipc";
 import SettingsStore from "@stores/settings";
 import {SettingsContext} from "@ui/contexts";
@@ -10,27 +10,11 @@ export interface AppIconPickerProps {
     disabled?: boolean;
 }
 
-function svgToDataUrl(svg: string): string {
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
 export default function AppIconPicker({value: initialValue = "default", onChange, disabled: propDisabled}: AppIconPickerProps) {
     const context = useContext(SettingsContext);
     const value = (context?.value ?? initialValue) as AppIconPreset;
     const disabled = context?.disabled ?? propDisabled ?? false;
     const customPath = SettingsStore.get<string>("settings", "window", "customAppIconPath") || "";
-
-    const tiles = useMemo(() => {
-        const items: Array<{id: Exclude<AppIconPreset, "custom">; label: string; src: string;}> = [
-            {id: "default", label: "Default", src: svgToDataUrl(buildDiscordIconSvg("default"))},
-            ...APP_ICON_OPTIONS.map(opt => ({
-                id: opt.id,
-                label: opt.label,
-                src: svgToDataUrl(buildDiscordIconSvg(opt.id))
-            }))
-        ];
-        return items;
-    }, []);
 
     const handleSelect = useCallback((preset: AppIconPreset) => {
         if (disabled) return;
@@ -57,20 +41,62 @@ export default function AppIconPicker({value: initialValue = "default", onChange
         <div
             style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(74px, 1fr))",
-                gap: "10px",
+                gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
+                gap: "8px",
                 width: "100%",
-                marginTop: "8px"
+                marginTop: "8px",
+                maxHeight: "340px",
+                overflowY: "auto",
+                paddingRight: "4px"
             }}
         >
-            {tiles.map(tile => {
-                const active = value === tile.id;
+            <button
+                type="button"
+                disabled={disabled}
+                onClick={() => handleSelect("default")}
+                style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
+                    padding: "8px 6px",
+                    borderRadius: "8px",
+                    cursor: disabled ? "not-allowed" : "pointer",
+                    background: value === "default" ? "rgba(88, 101, 242, 0.2)" : "var(--background-secondary, #2b2d31)",
+                    border: value === "default" ? "2px solid var(--brand-500, #5865f2)" : "2px solid transparent",
+                    color: "var(--header-primary, #f2f3f5)",
+                    fontSize: "11px",
+                    fontWeight: value === "default" ? 600 : 500
+                }}
+            >
+                <div
+                    style={{
+                        width: "48px",
+                        height: "48px",
+                        borderRadius: "12px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: "#5865f2",
+                        color: "#fff",
+                        fontWeight: 700,
+                        fontSize: "13px"
+                    }}
+                >
+                    DC
+                </div>
+                <span>Default</span>
+            </button>
+
+            {APP_ICON_OPTIONS.map(option => {
+                const active = value === option.id;
                 return (
                     <button
-                        key={tile.id}
+                        key={option.id}
                         type="button"
                         disabled={disabled}
-                        onClick={() => handleSelect(tile.id)}
+                        onClick={() => handleSelect(option.id)}
                         style={{
                             display: "flex",
                             flexDirection: "column",
@@ -82,16 +108,17 @@ export default function AppIconPicker({value: initialValue = "default", onChange
                             background: active ? "rgba(88, 101, 242, 0.2)" : "var(--background-secondary, #2b2d31)",
                             border: active ? "2px solid var(--brand-500, #5865f2)" : "2px solid transparent",
                             color: "var(--header-primary, #f2f3f5)",
-                            fontSize: "12px",
+                            fontSize: "11px",
                             fontWeight: active ? 600 : 500
                         }}
                     >
                         <img
-                            src={tile.src}
-                            alt={tile.label}
-                            style={{width: "44px", height: "44px", borderRadius: "10px", display: "block"}}
+                            src={option.url}
+                            alt={option.label}
+                            loading="lazy"
+                            style={{width: "48px", height: "48px", borderRadius: "12px", display: "block", objectFit: "cover"}}
                         />
-                        <span>{tile.label}</span>
+                        <span style={{textAlign: "center", lineHeight: 1.2}}>{option.label}</span>
                     </button>
                 );
             })}
@@ -113,15 +140,15 @@ export default function AppIconPicker({value: initialValue = "default", onChange
                     background: value === "custom" ? "rgba(88, 101, 242, 0.2)" : "var(--background-secondary, #2b2d31)",
                     border: value === "custom" ? "2px solid var(--brand-500, #5865f2)" : "2px dashed var(--text-muted, #949ba4)",
                     color: "var(--header-primary, #f2f3f5)",
-                    fontSize: "12px",
+                    fontSize: "11px",
                     fontWeight: value === "custom" ? 600 : 500
                 }}
             >
                 <div
                     style={{
-                        width: "44px",
-                        height: "44px",
-                        borderRadius: "10px",
+                        width: "48px",
+                        height: "48px",
+                        borderRadius: "12px",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
