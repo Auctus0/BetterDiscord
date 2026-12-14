@@ -1,4 +1,4 @@
-export type AppIconPreset = "default" | "hologram" | "midnight" | "sakura" | "cyber" | "emerald" | "crimson";
+export type AppIconPreset = "default" | "hologram" | "midnight" | "sakura" | "cyber" | "emerald" | "crimson" | "obsidian";
 
 interface IconPalette {
     start: [number, number, number];
@@ -7,12 +7,13 @@ interface IconPalette {
 }
 
 export const ICON_PALETTES: Record<Exclude<AppIconPreset, "default">, IconPalette> = {
-    hologram: {start: [88, 101, 242], end: [236, 72, 153], glyph: [255, 255, 255]},
-    midnight: {start: [15, 23, 42], end: [49, 46, 129], glyph: [147, 197, 253]},
-    sakura: {start: [190, 24, 93], end: [244, 114, 182], glyph: [255, 241, 242]},
-    cyber: {start: [8, 145, 178], end: [124, 58, 237], glyph: [236, 254, 255]},
-    emerald: {start: [6, 78, 59], end: [16, 185, 129], glyph: [236, 253, 245]},
-    crimson: {start: [127, 29, 29], end: [239, 68, 68], glyph: [254, 242, 242]},
+    hologram: {start: [79, 70, 229], end: [236, 72, 153], glyph: [255, 255, 255]},
+    midnight: {start: [11, 16, 38], end: [30, 27, 75], glyph: [224, 231, 255]},
+    sakura: {start: [255, 117, 140], end: [123, 30, 84], glyph: [255, 245, 247]},
+    cyber: {start: [9, 13, 22], end: [19, 27, 46], glyph: [34, 211, 238]},
+    emerald: {start: [4, 47, 46], end: [5, 150, 105], glyph: [236, 253, 245]},
+    crimson: {start: [153, 27, 27], end: [234, 88, 12], glyph: [255, 247, 237]},
+    obsidian: {start: [24, 24, 27], end: [9, 9, 11], glyph: [244, 244, 245]},
 };
 
 function roundedRectSdf(px: number, py: number, halfW: number, halfH: number, radius: number): number {
