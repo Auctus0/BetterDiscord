@@ -159,10 +159,7 @@ export function encodeRgbaToPng(rgba: Buffer, width: number, height: number): Bu
 /**
  * Wraps a PNG buffer into a single-image Windows .ico file buffer.
  */
-export function renderAppIconIco(preset: Exclude<AppIconPreset, "default">, size = 64): Buffer {
-    const rgba = renderAppIconBuffer(preset, size);
-    const png = encodeRgbaToPng(rgba, size, size);
-
+export function wrapPngInIco(png: Buffer, size = 256): Buffer {
     const header = Buffer.alloc(22);
     header.writeUInt16LE(0, 0); // reserved
     header.writeUInt16LE(1, 2); // ICO
@@ -177,4 +174,13 @@ export function renderAppIconIco(preset: Exclude<AppIconPreset, "default">, size
     header.writeUInt32LE(22, 18);
 
     return Buffer.concat([header, png]);
+}
+
+/**
+ * Renders and wraps a fallback preset into a single-image Windows .ico file buffer.
+ */
+export function renderAppIconIco(preset: Exclude<AppIconPreset, "default">, size = 64): Buffer {
+    const rgba = renderAppIconBuffer(preset, size);
+    const png = encodeRgbaToPng(rgba, size, size);
+    return wrapPngInIco(png, size);
 }

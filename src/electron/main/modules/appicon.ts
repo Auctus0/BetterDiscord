@@ -1,17 +1,79 @@
-import {app, BrowserWindow, nativeImage} from "electron";
+import {app, BrowserWindow, nativeImage, type NativeImage, type Tray} from "electron";
 import {execFile} from "child_process";
 import fs from "fs";
 import path from "path";
-import {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, type AppIconPreset} from "./appiconRenderer";
+import {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, wrapPngInIco, type AppIconPreset} from "./appiconRenderer";
 
-export {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, type AppIconPreset};
+export {ICON_PALETTES, renderAppIconBuffer, renderAppIconIco, wrapPngInIco, type AppIconPreset};
 
-function getIconFilePath(preset: Exclude<AppIconPreset, "default">): string {
+export interface AppIconPayload {
+    preset: string;
+    pngBase64?: string;
+    customPath?: string;
+}
+
+type GuardedWindow = BrowserWindow & {__bdOriginalSetIcon?: BrowserWindow["setIcon"];};
+type GuardedTray = Tray & {__bdOriginalSetImage?: Tray["setImage"]; __bdDefaultImage?: NativeImage | string;};
+
+const trackedTrays = new Set<GuardedTray>();
+let activeCustomIcon: NativeImage | null = null;
+let activeIcoPath: string | null = null;
+
+export function hasCustomAppIcon(): boolean {
+    return activeCustomIcon !== null;
+}
+
+export function isValidCustomIconPreset(preset: unknown): preset is Exclude<AppIconPreset, "default"> {
+    return typeof preset === "string" && Object.prototype.hasOwnProperty.call(ICON_PALETTES, preset);
+}
+
+function getIconsDir(): string {
     const dir = path.join(app.getPath("userData"), "bd-icons");
     fs.mkdirSync(dir, {recursive: true});
-    const icoPath = path.join(dir, `${preset}.ico`);
-    fs.writeFileSync(icoPath, renderAppIconIco(preset, 64));
-    return icoPath;
+    return dir;
+}
+
+function setWindowIconDirect(win: BrowserWindow, icon: NativeImage | string) {
+    if (win.isDestroyed()) return;
+    const guarded = win as GuardedWindow;
+    try {
+        if (guarded.__bdOriginalSetIcon) {
+            guarded.__bdOriginalSetIcon(icon);
+        }
+        else {
+            win.setIcon(icon);
+        }
+    }
+    catch {
+        // Ignore transient Electron icon errors
+    }
+}
+
+function setTrayIconDirect(tray: GuardedTray, icon: NativeImage | string) {
+    if (tray.isDestroyed()) {
+        trackedTrays.delete(tray);
+        return;
+    }
+    try {
+        if (tray.__bdOriginalSetImage) {
+            tray.__bdOriginalSetImage(icon);
+        }
+        else {
+            tray.setImage(icon);
+        }
+    }
+    catch {
+        // Ignore transient Tray errors
+    }
+}
+
+export function registerTray(tray: GuardedTray, initialImage?: NativeImage | string) {
+    trackedTrays.add(tray);
+    if (initialImage) tray.__bdDefaultImage = initialImage;
+    if (activeCustomIcon) {
+        const trayIcon = activeCustomIcon.resize({width: 32, height: 32});
+        setTrayIconDirect(tray, trayIcon);
+    }
 }
 
 function updateWindowsShortcuts(icoPath: string | null) {
@@ -46,40 +108,130 @@ ie4uinit.exe -show
     });
 }
 
-export function applyAppIcon(window: BrowserWindow | null | undefined, preset?: string) {
-    if (!window || window.isDestroyed()) return;
+function resolveIconAssets(payload: AppIconPayload): {image: NativeImage; icoPath: string;} | null {
+    const {preset, pngBase64, customPath} = payload;
+    try {
+        const dir = getIconsDir();
 
-    if (!preset || preset === "default" || !(preset in ICON_PALETTES)) {
-        if (process.platform === "darwin") {
-            app.dock?.setIcon(null as unknown as Electron.NativeImage);
+        // 1. Custom user-selected image file (.png / .ico / .jpg / .webp)
+        if (preset === "custom") {
+            const customPngPath = path.join(dir, "custom.png");
+            const customIcoPath = path.join(dir, "custom.ico");
+
+            if (customPath && fs.existsSync(customPath)) {
+                const loaded = nativeImage.createFromPath(customPath);
+                if (!loaded.isEmpty()) {
+                    const resized = loaded.resize({width: 256, height: 256});
+                    const pngBuf = resized.toPNG();
+                    fs.writeFileSync(customPngPath, pngBuf);
+                    fs.writeFileSync(customIcoPath, wrapPngInIco(pngBuf, 256));
+                    return {image: resized, icoPath: customIcoPath};
+                }
+            }
+
+            if (fs.existsSync(customPngPath) && fs.existsSync(customIcoPath)) {
+                const loaded = nativeImage.createFromPath(customPngPath);
+                if (!loaded.isEmpty()) return {image: loaded, icoPath: customIcoPath};
+            }
+            return null;
         }
-        else if (process.platform === "win32") {
-            updateWindowsShortcuts(null);
+
+        if (!isValidCustomIconPreset(preset)) return null;
+
+        const pngPath = path.join(dir, `${preset}.png`);
+        const icoPath = path.join(dir, `${preset}.ico`);
+
+        // 2. High-res real Discord Clyde PNG rendered by the renderer
+        if (pngBase64) {
+            const pngBuf = Buffer.from(pngBase64, "base64");
+            fs.writeFileSync(pngPath, pngBuf);
+            fs.writeFileSync(icoPath, wrapPngInIco(pngBuf, 256));
+            const image = nativeImage.createFromBuffer(pngBuf);
+            if (!image.isEmpty()) return {image, icoPath};
+        }
+
+        // 3. Cached real PNG from previous session
+        if (fs.existsSync(pngPath) && fs.existsSync(icoPath)) {
+            const image = nativeImage.createFromPath(pngPath);
+            if (!image.isEmpty()) return {image, icoPath};
+        }
+
+        // 4. Fallback generated ICO
+        if (!fs.existsSync(icoPath)) {
+            fs.writeFileSync(icoPath, renderAppIconIco(preset, 64));
+        }
+        const image = nativeImage.createFromPath(icoPath);
+        return image.isEmpty() ? null : {image, icoPath};
+    }
+    catch {
+        return null;
+    }
+}
+
+export function applyAppIcon(
+    window: BrowserWindow | null | undefined,
+    input?: string | AppIconPayload,
+    options: {updateShortcuts?: boolean;} = {}
+) {
+    const payload: AppIconPayload = typeof input === "string" ? {preset: input} : (input ?? {preset: "default"});
+    const {updateShortcuts = true} = options;
+
+    if (!payload.preset || payload.preset === "default") {
+        activeCustomIcon = null;
+        activeIcoPath = null;
+
+        if (process.platform === "darwin") {
             try {
-                const exeIcon = nativeImage.createFromPath(process.execPath);
-                if (!exeIcon.isEmpty()) window.setIcon(exeIcon);
+                app.dock?.setIcon(nativeImage.createEmpty());
             }
             catch {
-                // Ignore if executable icon cannot be read
+                // Ignore dock reset errors
+            }
+        }
+        else if (process.platform === "win32") {
+            if (updateShortcuts) updateWindowsShortcuts(null);
+            const appIco = path.join(process.env.LOCALAPPDATA || "", "Discord", "app.ico");
+            const fallbackIcon = fs.existsSync(appIco)
+                ? nativeImage.createFromPath(appIco)
+                : nativeImage.createFromPath(process.execPath);
+            if (!fallbackIcon.isEmpty()) {
+                for (const win of BrowserWindow.getAllWindows()) {
+                    setWindowIconDirect(win, fallbackIcon);
+                }
+            }
+        }
+
+        for (const tray of trackedTrays) {
+            if (tray.__bdDefaultImage) {
+                setTrayIconDirect(tray, tray.__bdDefaultImage);
             }
         }
         return;
     }
 
-    const validPreset = preset as Exclude<AppIconPreset, "default">;
-    const icoPath = getIconFilePath(validPreset);
+    const resolved = resolveIconAssets(payload);
+    if (!resolved) return;
 
-    if (process.platform === "win32") {
-        window.setIcon(icoPath);
-        updateWindowsShortcuts(icoPath);
-        return;
+    activeCustomIcon = resolved.image;
+    activeIcoPath = resolved.icoPath;
+
+    const targetWindows = window && !window.isDestroyed()
+        ? [window]
+        : BrowserWindow.getAllWindows();
+
+    for (const win of targetWindows) {
+        setWindowIconDirect(win, resolved.image);
     }
 
-    const icon = nativeImage.createFromPath(icoPath);
-    if (!icon.isEmpty()) {
-        window.setIcon(icon);
-        if (process.platform === "darwin") {
-            app.dock?.setIcon(icon);
-        }
+    const trayIcon = resolved.image.resize({width: 32, height: 32});
+    for (const tray of trackedTrays) {
+        setTrayIconDirect(tray, trayIcon);
+    }
+
+    if (process.platform === "darwin") {
+        app.dock?.setIcon(resolved.image);
+    }
+    else if (process.platform === "win32" && updateShortcuts && activeIcoPath) {
+        updateWindowsShortcuts(activeIcoPath);
     }
 }

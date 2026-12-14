@@ -4,7 +4,7 @@ import {ipcMain as ipc, BrowserWindow, app, dialog, shell, type IpcMainInvokeEve
 import * as IPCEvents from "@common/constants/ipcevents";
 import Editor from "./editor";
 import BetterDiscord from "./betterdiscord";
-import {applyAppIcon} from "./appicon";
+import {applyAppIcon, type AppIconPayload} from "./appicon";
 import type {DialogOptions} from "@common/types/ipc";
 
 const getPath = (event: IpcMainEvent, pathReq: string) => {
@@ -231,9 +231,9 @@ const setBackgroundMaterial = (event: IpcMainInvokeEvent, material: Parameters<B
     window?.setBackgroundMaterial(material);
 };
 
-const setAppIcon = (event: IpcMainInvokeEvent, preset: string) => {
+const setAppIcon = (event: IpcMainInvokeEvent, payload: string | AppIconPayload) => {
     const window = BrowserWindow.fromWebContents(event.sender);
-    applyAppIcon(window, preset);
+    applyAppIcon(window, payload);
 };
 
 export default class IPCMain {

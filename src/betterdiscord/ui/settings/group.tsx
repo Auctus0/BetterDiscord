@@ -11,6 +11,7 @@ import Radio from "./components/radio";
 import Keybind from "./components/keybind";
 import ColorPicker from "./components/color";
 import Filepicker from "./components/file";
+import AppIconPicker from "./components/appicon";
 import Button, {type ButtonProps} from "../base/button";
 import Position from "@ui/settings/components/position";
 import Table from "@ui/settings/components/table";
@@ -101,6 +102,7 @@ export function buildSetting(setting: Setting | CustomSetting | ButtonSetting) {
     if ($setting.type === "button") children = <Button {...$setting} />;
     if ($setting.type === "position") children = <Position {...$setting} />;
     if ($setting.type === "table") children = <Table {...$setting} />;
+    if ($setting.type === "appicon") children = <AppIconPicker {...$setting} />;
     if ($setting.type === "custom") children = $setting.children;
     if (!children) return null;
 
